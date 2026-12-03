@@ -3,7 +3,7 @@
  * symbol två gånger, eller en symbol och dess ord. Samma spel som Memory i Blissverktyget (WinBliss²),
  * men med glosprogrammets förritade symboler och egna ordkällor – bara BCI-AV:s symboler och glosor.
  *
- * Spelets kärna (pickEntries, makeDeck, newState, turnCard, coverCards, gridFor) rör ingen sida och testas i Node.
+ * Spelets kärna (pickEntries, makeDeck, newState, turnCard, coverCards, gridFor, leaders) rör ingen sida och testas i Node.
  */
 (() => {
 const { deck, mineCards, S, lang, hasDrawing, CORE, BOARD, EVERYDAY, shuffle } = window.Glosor;
@@ -32,7 +32,8 @@ function makeDeck(entries, kind, rnd = Math.random) {
     { p, c: e.c, word: e.word, show: kind === 'word' ? 'word' : 'sym', found: false }]), rnd);
 }
 function newState(cards, players) {
-  return { deck: cards, up: [], moves: 0, turn: 0, scores: players === 2 ? [0, 0] : [0], over: false };
+  const n = Math.max(1, Math.min(4, Math.floor(+players) || 1));   // 1–4 spelare
+  return { deck: cards, up: [], moves: 0, turn: 0, scores: new Array(n).fill(0), over: false };
 }
 /**
  * Ett tryck på kort i. Två kort som inte var ett par ligger kvar uppvända tills tiden gått eller nästa tryck:
@@ -55,13 +56,20 @@ function turnCard(G, i) {
   const [a, b] = G.up;
   if (G.deck[a].p === G.deck[b].p) {
     G.deck[a].found = G.deck[b].found = true;
+    G.deck[a].by = G.deck[b].by = G.turn;            // vem som hittade paret, och när
+    G.deck[a].at = G.deck[b].at = G.moves;
     G.up = [];
     G.scores[G.turn]++;
     if (G.deck.every((d) => d.found)) { G.over = true; return { what: 'end', i, a, b }; }
     return { what: 'pair', i, a, b };
   }
-  if (G.scores.length > 1) G.turn = 1 - G.turn;   // miss: den andra spelarens tur
+  G.turn = (G.turn + 1) % G.scores.length;         // miss: nästa spelares tur
   return { what: 'miss', i, a, b };
+}
+/** Spelarna med flest par (ingen så länge ingen har något par). */
+function leaders(G) {
+  const m = Math.max(...G.scores);
+  return m > 0 ? G.scores.map((v, k) => (v === m ? k : -1)).filter((k) => k >= 0) : [];
 }
 function coverCards(G) { if (G.up.length !== 2) return false; G.up = []; return true; }
 /** Antal kolumner som håller korten närmast kvadratiska i en ruta w × h. */
@@ -126,6 +134,6 @@ function ownEntries(text) {
 }
 
 Object.assign(window.Glosor, {
-  pickEntries, makeDeck, newState, turnCard, coverCards, gridFor, memoryPool, memoryWord, findCard, ownEntries,
+  pickEntries, makeDeck, newState, turnCard, leaders, coverCards, gridFor, memoryPool, memoryWord, findCard, ownEntries,
 });
 })();
